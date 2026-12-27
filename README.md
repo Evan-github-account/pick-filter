@@ -170,7 +170,7 @@ The filter halves the disturbance. The price is fewer picks per image: about 30 
 
 ## Speed
 
-With a GPU, the height map, the search for unlabelled objects, the stacking network and the contact tests of the grippers run on it. Small steps remain on the CPU because they are faster there, for example the median filter and connected regions. The suction cup is tested on the CPU. Without a GPU everything runs on the CPU, with the same result up to rounding.
+With a GPU, the height map, the search for unlabelled objects, the stacking network and the tests of all tools run on it. Small steps remain on the CPU because they are faster there, for example the median filter and connected regions. Without a GPU everything runs on the CPU, with the same result up to rounding.
 
 | 640 × 360 depth image, about 30 objects | GPU | CPU |
 |---|---|---|
