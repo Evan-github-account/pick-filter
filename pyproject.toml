@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pick-filter"
-version = "1.1.0"
+version = "1.1.1"
 description = "Finds the picks that do not disturb a pile: stacking and contact tests for grippers and suction cups, from one depth image"
 readme = "README.md"
 requires-python = ">=3.9"

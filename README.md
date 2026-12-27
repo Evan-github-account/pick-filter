@@ -180,6 +180,8 @@ With a GPU, the height map, the search for unlabelled objects, the stacking netw
 
 Median on a laptop with an RTX 3050 Ti. For a few hundred picks or fewer, checking takes about 3 ms on either.
 
+Suction cups are tested on the GPU as well: 1,440 picks take about 10 ms for any size of the cup, and 20 to 100 ms on the CPU. These two were measured while the computer was busy.
+
 ## Interface
 
 `PickFilter(tool=AngularGripper(), removal="model", device=None, weights=None)`

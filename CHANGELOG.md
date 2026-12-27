@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- The tests of the suction cup run on the GPU when there is one, with the same results.
+
 ## 1.1.0
 
 - Suction cup: the holder grows with the cup, the whole lip is tested and not only three circles, and wrong sizes are refused. A few answers differ from 1.0.0.

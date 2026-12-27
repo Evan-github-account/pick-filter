@@ -124,6 +124,16 @@ def test_gpu_code_gives_the_same(n):
     assert np.allclose(x.missing(picks[:, 2], picks[:, 3:6], i, j), y.missing(picks[:, 2], picks[:, 3:6], i, j), atol=1e-6)
     g = picks[:, :3], picks[:, 3:6], picks[:, 6], ids
     assert np.array_equal(x.closing_hits(*g), y.closing_hits(*g))
+    for r in (.006, .015, .030):
+        cup = SuctionCup(radius=r)
+        picks, ids = random_picks(s, cup)
+        picks[:, 3:] *= .3
+        a = cup.check(s, picks, ids)[1]
+        s.device, cup._probe = "torch", lambda *q: pytest.fail("not used")
+        with pytest.MonkeyPatch.context() as m:
+            m.setattr(fast, "cup", lambda scene, *q, f=fast.cup: (setattr(scene, "device", "cpu"), f(scene, *q))[1])
+            b = cup.check(s, picks, ids)[1]
+        assert np.array_equal(a, b) and len(set(a)) > 2
 
 
 def test_command_line(tmp_path):

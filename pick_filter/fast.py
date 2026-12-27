@@ -92,3 +92,34 @@ class Contact:
         h = self.C[v, u]
         hit = ok & (self.own[v, u] != self.t(own)[:, None, None]) & (h > checks.RAISED) & (h > P[2] + checks.SWEEP)
         return (hit.sum((1, 2)) > checks.ALLOW).cpu().numpy()
+
+
+def cup(scene, pos, R, ids, lip, holder, flat, clear):
+    """See tools.SuctionCup: median distance of the lip (points `lip` in the tool frame) from the surface, share of it that lies evenly on the
+    object `ids`, and whether the points `holder` come closer than `clear` to anything (None: not tested)."""
+    dev, n = scene.device, 1024
+    t = lambda a: torch.as_tensor(np.ascontiguousarray(a), device=dev)
+    if "maps" not in scene._contact:
+        scene._contact["maps"] = [None if a is None else t(a) for a in (scene.H, scene.L, scene.C)]
+    H, L, C = scene._contact["maps"]
+    ny, nx = H.shape
+    pos, R, ids, out = t(pos), t(R), t(ids), []
+
+    def below(p, r, Q):
+        P = p[:, None] + torch.einsum("nij,kj->nki", r, Q)
+        i, j = torch.floor((P[..., 0] - scene.x0) / scene.cell).long(), torch.floor((P[..., 1] - scene.y0) / scene.cell).long()
+        return P[..., 2], (i >= 0) & (j >= 0) & (i < nx) & (j < ny), (j.clamp(0, ny - 1), i.clamp(0, nx - 1))
+    lip, holder = t(lip), None if holder is None else t(holder)
+    for p, r, o in zip(pos.split(n), R.split(n), ids.split(n)):
+        z, ok, at = below(p, r, lip)
+        gap = z - torch.where(ok, H[at], 0.).double()
+        s = gap.sort(1)[0]
+        middle = (s[:, (s.shape[1] - 1) // 2] + s[:, s.shape[1] // 2]) / 2
+        share = (ok & (L[at] == o[:, None]) & ((gap - middle[:, None]).abs() <= flat)).double().mean(1)
+        hit = torch.zeros(len(p), dtype=torch.bool, device=dev)
+        if holder is not None:
+            z, ok, at = below(p, r, holder)
+            hit = (z - torch.where(ok, C[at], .3).double()).amin(1) < clear
+        out.append(torch.stack([middle, share, hit.double()]))
+    middle, share, hit = torch.cat(out, 1).cpu().numpy()
+    return middle, share, hit > 0

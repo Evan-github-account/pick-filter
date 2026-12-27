@@ -172,19 +172,27 @@ class SuctionCup:
         code[outside(scene, picks)] = OUTSIDE
         R, ids = leaned(np.zeros(len(picks)), picks[:, 3:5]), np.asarray(ids)
         back = lambda x, d: np.c_[np.full(len(d), -x), d]           # points x behind the lip
-        # the lip lies on one smooth surface of the object
+        a = np.arange(max(int(np.ceil(2 * np.pi * self.body / .004)), 8))
+        edge = self.body * np.stack([np.cos(a * 2 * np.pi / len(a)), np.sin(a * 2 * np.pi / len(a))], -1)
+        lip = back(0., disc(self.radius))
+        holder = np.vstack([back(self.radius, disc(self.body))] + [back(x, edge) for x in np.arange(self.radius + .01, self.length, .01)]) if scene.removal else None
         k = np.flatnonzero(code == 0)
-        P = picks[k, None, :3] + np.einsum("nij,kj->nki", R[k], back(0., disc(self.radius)))
-        h, own, inside = scene.at(P)
-        gap = P[..., 2] - h
-        middle = np.median(gap, 1)
-        good = inside & (own == ids[k, None]) & (np.abs(gap - middle[:, None]) <= self.flat)
-        code[k] = np.where(np.abs(middle) > 2 * self.flat, SHALLOW, np.where(good.mean(1) < self.cover, FLAT, 0))      # SHALLOW: does not reach the surface, or is inside the object
-        k = np.flatnonzero(code == 0)
-        if scene.removal and len(k):                                # the holder stays clear, a leaned one also of the object itself
-            a = np.arange(max(int(np.ceil(2 * np.pi * self.body / .004)), 8))
-            edge = self.body * np.stack([np.cos(a * 2 * np.pi / len(a)), np.sin(a * 2 * np.pi / len(a))], -1)
-            Q = np.vstack([back(self.radius, disc(self.body))] + [back(x, edge) for x in np.arange(self.radius + .01, self.length, .01)])
-            P = picks[k, None, :3] + np.einsum("nij,kj->nki", R[k], Q)
-            code[k[(P[..., 2] - scene.at(P, solid=True)[0]).min(1) < MARGIN]] = CONTACT
+        if not len(k):
+            return picks, code
+        # the lip lies on one smooth surface of the object, and the holder stays clear, a leaned one also of the object itself
+        middle, share, hit = (self._probe if scene.device == "cpu" else fast.cup)(scene, picks[k, :3], R[k], ids[k], lip, holder, self.flat, MARGIN)
+        code[k] = np.where(np.abs(middle) > 2 * self.flat, SHALLOW, np.where(share < self.cover, FLAT, np.where(hit, CONTACT, 0)))     # SHALLOW: does not reach the surface, or is inside the object
         return picks, code
+
+    def _probe(self, scene, pos, R, ids, lip, holder, flat, clear):
+        """See fast.cup, which does the same on a graphics card."""
+        P = pos[:, None] + np.einsum("nij,kj->nki", R, lip)
+        h, own, inside = scene.at(P)
+        gap = P[..., 2] - h.astype(float)
+        middle = np.median(gap, 1)
+        share, hit = (inside & (own == ids[:, None]) & (np.abs(gap - middle[:, None]) <= flat)).mean(1), np.zeros(len(pos), bool)
+        k = np.flatnonzero((np.abs(middle) <= 2 * flat) & (share >= self.cover))                            # the others are refused anyway
+        if holder is not None and len(k):
+            P = pos[k, None] + np.einsum("nij,kj->nki", R[k], holder)
+            hit[k] = (P[..., 2] - scene.at(P, solid=True)[0]).min(1) < clear
+        return middle, share, hit
