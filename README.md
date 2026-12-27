@@ -142,7 +142,7 @@ The network has 0.12 M parameters. It was trained on 27,867 objects in 2,750 sim
 
 All tests are simulations with contact physics. The piles contain packaging and household objects, construction and demolition material, or unusual shapes that were never used for training.
 
-**Does the pile stay in place?** An angular gripper picked every object that had a pick left, each time from the untouched pile, with a random position error (standard deviation 12 mm, 6 mm and 6°) and recorded movements of a robot arm. The picks came from [Grasp Diffusion](https://github.com/Evan-github-account/grasp-diffusion). The test uses 60 new piles per group.
+**Does the pile stay in place?** An angular gripper picked every object that had a pick left, each time from the untouched pile, with a random position error (standard deviation 12 mm, 6 mm and 6°) and recorded movements of a robot arm. The picks came from [Grasp Diffusion](https://github.com/Evan-github-account/grasp-diffusion) 1.0.0. The test uses 60 new piles per group.
 
 ![Disturbance](figures/fig3_disturbance.png)
 
