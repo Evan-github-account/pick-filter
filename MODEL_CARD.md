@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Task | Decides for every object in a depth image whether another object lies on it |
-| File | `pick_filter/stacking.pt`, 0.12 M parameters, 0.5 MB |
+| File | `weights/stacking.pt`, 0.12 M parameters, 0.5 MB |
 | Input | five maps of 56 × 56 cells of 5 mm around each object: height relative to the object, height above the ground, its outline, the outlines of the others, cells without depth |
 | Output | probability per object; the threshold is stored with the weights |
 | License | [Apache License 2.0](LICENSE) |

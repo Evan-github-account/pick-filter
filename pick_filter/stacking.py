@@ -6,7 +6,8 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-WEIGHTS = Path(__file__).with_name("stacking.pt")
+WEIGHTS = next((p for p in (Path(__file__).with_name("weights") / "stacking.pt", Path(__file__).parents[1] / "weights/stacking.pt") if p.exists()),       # installed; repository
+               Path(__file__).with_name("weights") / "stacking.pt")
 LEAST = 12                                      # cells an object needs
 
 

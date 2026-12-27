@@ -137,13 +137,27 @@ class ParallelGripper(JawGripper):
         return np.array(tips + palm), np.array([0] * len(tips) + [1] * len(palm))
 
 
+def disc(radius, step=.004):
+    """Points (n, 2) that cover a disc, no further apart than about a cell of the height map."""
+    rings = np.linspace(0, radius, max(int(np.ceil(radius / step - 1e-9)), 2) + 1)
+    out = []
+    for r in rings:
+        a = np.arange(max(int(np.ceil(2 * np.pi * r / step)), 8)) if r > 0 else np.zeros(1)
+        a = a * 2 * np.pi / len(a)
+        out.append(np.stack([r * np.cos(a), r * np.sin(a)], -1))
+    return np.vstack(out)
+
+
 class SuctionCup:
     """Round cup. A pick is x, y, z (centre of the lip on the surface), lean x, lean y. Geometry only: whether the vacuum holds depends on
     the material and weight and is not predicted. Not tested in simulation."""
     names = ("x", "y", "z", "lean_x", "lean_y")
 
-    def __init__(self, radius=.015, body=.020, length=.10, flat=.003, cover=.95, max_lean=30.):
-        self.radius, self.body, self.length = radius, body, length  # m: lip, body behind it, length of the body
+    def __init__(self, radius=.015, body=None, length=.10, flat=.003, cover=.95, max_lean=30.):
+        body = radius + .005 if body is None else body              # grows with the cup unless it is given
+        if not (radius > 0 and body > 0 and length > radius):
+            raise ValueError("radius and body have to be positive and length larger than radius [m]")
+        self.radius, self.body, self.length = radius, body, length  # m: lip, holder behind it, distance from the lip to the end of the holder
         self.flat, self.cover, self.max_lean = flat, cover, max_lean             # m of unevenness the lip can follow; share of the lip on the object; deg
 
     def outline(self, pick):
@@ -154,22 +168,23 @@ class SuctionCup:
 
     def check(self, scene, picks, ids):
         picks, lean, code = np.array(picks, float), np.hypot(picks[:, 3], picks[:, 4]), np.zeros(len(picks), int)
-        R = leaned(np.zeros(len(picks)), picks[:, 3:5])
-        a = np.arange(16) * np.pi / 8
-        ring = lambda r: np.stack([np.zeros(16), r * np.cos(a), r * np.sin(a)], -1)
-        # the lip lies on one smooth surface of the object
-        P = picks[:, None, :3] + np.einsum("nij,kj->nki", R, np.vstack([ring(self.radius * f) for f in (.35, .7, 1.)]))
-        h, own, inside = scene.at(P)
-        gap = P[..., 2] - h
-        on = inside & (own == np.asarray(ids)[:, None])
-        flat = np.abs(gap - np.median(gap, 1)[:, None]) <= self.flat
-        code[(on & flat).mean(1) < self.cover] = FLAT
-        code[np.abs(np.median(gap, 1)) > 2 * self.flat] = SHALLOW   # the lip does not reach the surface, or is inside the object
-        if scene.removal:                                           # the body stays clear, a leaned one also of the object itself
-            Q = np.vstack([ring(self.body) - [x, 0, 0] for x in np.arange(self.radius, self.length, .01)])
-            P = picks[:, None, :3] + np.einsum("nij,kj->nki", R, Q)
-            h, _, _ = scene.at(P, solid=True)
-            code[(P[..., 2] - h).min(1) < MARGIN] = CONTACT
         code[lean > np.radians(self.max_lean) + 1e-6] = LEAN
         code[outside(scene, picks)] = OUTSIDE
+        R, ids = leaned(np.zeros(len(picks)), picks[:, 3:5]), np.asarray(ids)
+        back = lambda x, d: np.c_[np.full(len(d), -x), d]           # points x behind the lip
+        # the lip lies on one smooth surface of the object
+        k = np.flatnonzero(code == 0)
+        P = picks[k, None, :3] + np.einsum("nij,kj->nki", R[k], back(0., disc(self.radius)))
+        h, own, inside = scene.at(P)
+        gap = P[..., 2] - h
+        middle = np.median(gap, 1)
+        good = inside & (own == ids[k, None]) & (np.abs(gap - middle[:, None]) <= self.flat)
+        code[k] = np.where(np.abs(middle) > 2 * self.flat, SHALLOW, np.where(good.mean(1) < self.cover, FLAT, 0))      # SHALLOW: does not reach the surface, or is inside the object
+        k = np.flatnonzero(code == 0)
+        if scene.removal and len(k):                                # the holder stays clear, a leaned one also of the object itself
+            a = np.arange(max(int(np.ceil(2 * np.pi * self.body / .004)), 8))
+            edge = self.body * np.stack([np.cos(a * 2 * np.pi / len(a)), np.sin(a * 2 * np.pi / len(a))], -1)
+            Q = np.vstack([back(self.radius, disc(self.body))] + [back(x, edge) for x in np.arange(self.radius + .01, self.length, .01)])
+            P = picks[k, None, :3] + np.einsum("nij,kj->nki", R[k], Q)
+            code[k[(P[..., 2] - scene.at(P, solid=True)[0]).min(1) < MARGIN]] = CONTACT
         return picks, code

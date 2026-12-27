@@ -6,7 +6,7 @@ import pytest
 from pick_filter import REASONS, AngularGripper, ParallelGripper, PickFilter, SuctionCup
 from pick_filter.__main__ import main
 from pick_filter.draw import draw_picks
-from pick_filter.tools import BELOW, CONTACT, FLAT
+from pick_filter.tools import BELOW, CONTACT, FLAT, disc
 
 ROOT = Path(__file__).resolve().parents[1]
 K, T = np.array([[500., 0, 320], [0, 500, 180], [0, 0, 1]]), np.array([[0., -1, 0, 0], [-1, 0, 0, 0], [0, 0, -1, 1.]])
@@ -63,6 +63,26 @@ def test_suction():
     assert code[0] == 0 and code[1] == FLAT and code[2] == BELOW
 
 
+def test_size_of_the_cup():
+    code = lambda scene, pick, own=0, **size: int(PickFilter(SuctionCup(**size), device="cpu").check(scene, [pick], [own])[1][0])
+    f = PickFilter(SuctionCup(), device="cpu")
+    small = f.scene(*table((-.025, .025, -.025, .025, .06)))                                # 50 x 50 mm: up to the size of the object
+    assert [code(small, [0, 0, .06, 0, 0], radius=r) for r in (.008, .015, .021, .035)] == [0, 0, 0, FLAT]
+    wall = f.scene(*table((-.05, .05, -.05, .05, .05), (-.05, .05, .055, .12, .14)))         # a higher neighbour 55 mm beside the centre
+    assert [code(wall, [0, .02, .05, 0, 0], radius=r) for r in (.010, .020)] == [0, 0]
+    assert code(wall, [0, .018, .05, 0, 0], radius=.034) == CONTACT                         # the lip fits, the holder does not
+    assert code(wall, [0, .018, .05, 0, 0], radius=.034, body=.030) == 0
+    hole = f.scene(*table((-.06, .06, -.06, .06, .05), (-.012, .012, -.012, .012, .03)))     # a hollow under the middle of a large cup
+    hole.L[:], hole.own[:] = np.where(hole.L == 1, 0, hole.L), np.where(hole.own == 1, 0, hole.own)
+    assert code(hole, [0, .035, .05, 0, 0], radius=.015) == 0 and code(hole, [0, 0, .05, 0, 0], radius=.035) == FLAT
+    for r in (.004, .015, .05):
+        p = disc(r)
+        assert abs(np.hypot(*p.T).max() - r) < 1e-9 and max(np.sort(np.hypot(*(p - q).T))[1] for q in p) < .0045
+    for wrong in (dict(radius=0), dict(radius=.02, length=.01)):
+        with pytest.raises(ValueError):
+            SuctionCup(**wrong)
+
+
 @pytest.mark.parametrize("tool", [AngularGripper(), ParallelGripper(), SuctionCup()], ids=lambda t: type(t).__name__)
 def test_every_tool(tool):
     f = PickFilter(tool, device="cpu")
@@ -112,6 +132,17 @@ def test_command_line(tmp_path):
               "--draw", str(tmp_path / "out.png"), "--device", "cpu"])
         rows = (tmp_path / "out.csv").read_text().splitlines()
         assert rows[0].endswith("allowed,reason") and {r.split(",")[-2] for r in rows[1:]} == {"0", "1"} and (tmp_path / "out.png").stat().st_size > 1000
+
+
+def test_command_line_size(tmp_path, capsys):
+    allowed = []
+    for r in (".006", ".015", ".045"):
+        main([str(ROOT / "examples/scene_1.npz"), "--picks", str(ROOT / "examples/picks_suction.csv"), "--tool", "suction", "--set", f"radius={r}", "--device", "cpu", "--out", str(tmp_path / "o.csv")])
+        allowed.append(sum(x.split(",")[-2] == "1" for x in (tmp_path / "o.csv").read_text().splitlines()[1:]))
+    assert allowed[0] >= allowed[1] > allowed[2]
+    with pytest.raises(SystemExit):
+        main([str(ROOT / "examples/scene_1.npz"), "--tool", "suction", "--set", "size=3"])
+    assert "size" in capsys.readouterr().err
 
 
 def test_empty_scene():

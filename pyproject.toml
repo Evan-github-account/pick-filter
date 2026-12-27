@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pick-filter"
-version = "1.0.0"
+version = "1.1.0"
 description = "Finds the picks that do not disturb a pile: stacking and contact tests for grippers and suction cups, from one depth image"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -18,10 +18,11 @@ dev = ["pytest>=7"]
 pick-filter = "pick_filter.__main__:main"
 
 [tool.setuptools]
-packages = ["pick_filter"]
+packages = ["pick_filter", "pick_filter.weights"]
+package-dir = { "pick_filter.weights" = "weights" }
 
 [tool.setuptools.package-data]
-pick_filter = ["stacking.pt"]
+"pick_filter.weights" = ["*.pt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

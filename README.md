@@ -30,7 +30,7 @@ To run the examples, clone the repository and use `pip install -e .` in its fold
 
 | Model | File | Parameters | Size |
 |---|---|---|---|
-| Stacking network 1.0.0 | [`pick_filter/stacking.pt`](pick_filter/stacking.pt) | 0.12 M | 0.5 MB |
+| Stacking network | [`weights/stacking.pt`](weights/stacking.pt) | 0.12 M | 0.5 MB |
 
 It is installed with the package and loaded automatically with `removal="model"`, the default. The same file can be downloaded from the [releases](https://github.com/Evan-github-account/pick-filter/releases). Weights of your own are used with `PickFilter(weights="my_stacking.pt")`. Training data, results and limits are described in the [model card](MODEL_CARD.md).
 
@@ -98,7 +98,21 @@ If the network cannot be loaded, a warning is given and `"geometry"` is used. Wi
 | Drawn as | fingers and bar | fingers and bar | circle in the size of the cup |
 | Status | tested in simulation | not tested | not tested |
 
-All sizes are arguments, for example `ParallelGripper(opening=.08, length=.05)` or `SuctionCup(radius=.02, flat=.002)`. The largest lean is 30° unless you change `max_lean`. Other grippers can be derived from `JawGripper`, which needs the opening, the finger path and a few points on the body.
+All sizes are arguments in metres, for example `ParallelGripper(opening=.08, length=.05)` or `SuctionCup(radius=.02, flat=.002)`; on the command line `--tool suction --set radius=.02 flat=.002`. The largest lean is 30° unless you change `max_lean`.
+
+The size of a suction cup counts in every test:
+
+| Argument | Meaning | Default |
+|---|---|---|
+| `radius` | radius of the lip; the whole area has to lie on the object and be even | 15 mm (cup of 30 mm) |
+| `body` | radius of the holder behind the lip, which must not touch anything | `radius` + 5 mm |
+| `length` | distance from the lip to the end of the holder | 100 mm |
+| `flat` | unevenness the lip can follow | 3 mm |
+| `cover` | share of the lip that has to lie on the object | 0.95 |
+
+The height map has cells of 4 mm, so cups with a radius below about 6 mm are tested less precisely.
+
+Other grippers can be derived from `JawGripper`, which needs the opening, the finger path and a few points on the body.
 
 For any other tool, write a class with `names` and `check`:
 
@@ -199,7 +213,8 @@ Positions are metres in the support plane, z up. `yaw` and `lean` are radians; t
 ## Repository
 
 ```
-pick_filter/       scene.py (depth image to height map), stacking.py and checks.py (tests), fast.py (the same on a GPU), tools.py, filter.py, draw.py, weights
+pick_filter/       scene.py (depth image to height map), stacking.py and checks.py (tests), fast.py (the same on a GPU), tools.py, filter.py, draw.py
+weights/           stacking.pt, the trained stacking network
 examples/          three simulated scenes, example picks for a gripper and a suction cup
 MODEL_CARD.md      the stacking network: training, evaluation, limits
 results/           evaluation data behind Figure 3 and the tables

@@ -3,6 +3,7 @@
     pick-filter scene.npz                          only list the objects that lie below others
     pick-filter scene.npz --picks picks.csv        also test picks; columns: id, then those of the tool, optionally score
     pick-filter scene.npz --picks picks.csv --draw picks.png
+    pick-filter scene.npz --picks picks.csv --tool suction --set radius=.020 flat=.002
 
 scene.npz: depth [mm], K, T, area and optionally labels, rgb. Result: one line per pick, or a .csv with --out."""
 import argparse
@@ -21,13 +22,18 @@ def main(args=None):
     ap.add_argument("scene")
     ap.add_argument("--picks", help=".csv with a header")
     ap.add_argument("--tool", choices=TOOLS, default="angular")
+    ap.add_argument("--set", nargs="+", default=[], metavar="NAME=VALUE", help="sizes and limits of the tool in m and deg, for example radius=.020 for a suction cup of 40 mm")
     ap.add_argument("--removal", choices=["model", "geometry", "none"], default="model")
     ap.add_argument("--device", choices=["cuda", "cpu"])
     ap.add_argument("--out", help=".csv for the result")
     ap.add_argument("--draw", help=".png: allowed picks blue, the others grey")
     a = ap.parse_args(args)
+    try:
+        tool = TOOLS[a.tool](**{k: float(v) for k, v in (x.split("=") for x in a.set)})
+    except (TypeError, ValueError) as e:
+        ap.error(f"--set: {e}")
     s = np.load(a.scene)
-    f = PickFilter(TOOLS[a.tool](), None if a.removal == "none" else a.removal, a.device)
+    f = PickFilter(tool, None if a.removal == "none" else a.removal, a.device)
     scene = f.scene(s["depth"].astype(np.float32) / 1000, s["K"], s["T"], s["area"], s["labels"] if "labels" in s else None)
     print("free:", *scene.free, "\nbelow another object:", *scene.below, file=sys.stderr)
     if not a.picks:
