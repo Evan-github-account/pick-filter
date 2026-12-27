@@ -14,7 +14,7 @@ A robot that picks from a pile should move only the object it takes. Pulling out
 
 ## Contents
 
-[Installation](#installation) · [Quick start](#quick-start) · [Method](#method) · [Tools](#tools) · [Stacking network](#stacking-network) · [Results](#results) · [Speed](#speed) · [Interface](#interface) · [Projects that use it](#projects-that-use-it) · [Repository](#repository) · [Limitations](#limitations) · [License](#license)
+[Installation](#installation) · [Pretrained model](#pretrained-model) · [Quick start](#quick-start) · [Method](#method) · [Tools](#tools) · [Stacking network](#stacking-network) · [Results](#results) · [Speed](#speed) · [Interface](#interface) · [Projects that use it](#projects-that-use-it) · [Repository](#repository) · [Limitations](#limitations) · [License](#license)
 
 ## Installation
 
@@ -24,7 +24,15 @@ Requires Python 3.9 or newer. For a GPU, first install the matching build of [Py
 pip install git+https://github.com/Evan-github-account/pick-filter
 ```
 
-To run the examples, clone the repository and use `pip install -e .` in its folder. The weights are part of the package.
+To run the examples, clone the repository and use `pip install -e .` in its folder. The trained model is part of the package.
+
+## Pretrained model
+
+| Model | File | Parameters | Size |
+|---|---|---|---|
+| Stacking network 1.0.0 | [`pick_filter/stacking.pt`](pick_filter/stacking.pt) | 0.12 M | 0.5 MB |
+
+It is installed with the package and loaded automatically with `removal="model"`, the default. The same file can be downloaded from the [releases](https://github.com/Evan-github-account/pick-filter/releases). Weights of your own are used with `PickFilter(weights="my_stacking.pt")`. Training data, results and limits are described in the [model card](MODEL_CARD.md).
 
 ## Quick start
 
